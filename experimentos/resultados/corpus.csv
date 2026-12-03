@@ -1,0 +1,4 @@
+id,url,commit,arquivos_pesquisados,arquivos_ignorados,caracteres
+pallets/click,https://github.com/pallets/click,08b803cf32ceb2ae6a772c62d5da42757a897d44,177,2,1604787
+pallets/flask,https://github.com/pallets/flask,49943b5a94413a530761350f04e896f76e8d620e,231,5,1483620
+psf/requests,https://github.com/psf/requests,3c7baaa05ab4aa49cc819ce3a819d260de19c157,124,6,1566737
