@@ -27,6 +27,10 @@ def ler():
 
 
 def rotulo(padrao):
+    resto = padrao.lstrip(" ")
+    espacos = len(padrao) - len(resto)
+    if espacos >= 2:
+        return f"{espacos} espaços + {resto!r}"
     r = repr(padrao)
     return r if len(r) <= 24 else r[:21] + "…'"
 
