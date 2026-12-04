@@ -135,6 +135,7 @@ python -m experimentos.gerar_config          # só se for recriar o corpus.json 
 python -m experimentos.reconstruir_corpus    # recria o corpus em data_exp/ nos commits exatos
 python -m experimentos.rodar                 # roda as séries, verifica as ocorrências e grava os CSVs
 python -m experimentos.graficos              # gera os gráficos em PNG
+python -m experimentos.verificar_hipoteses   # confere as contagens auxiliares da discussão
 ```
 
 - `experimentos/corpus.json` fixa a URL e o **hash completo do commit** de cada repositório; os clones não fazem parte da entrega e são reconstruídos a partir dele.
