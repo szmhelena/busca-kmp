@@ -10,6 +10,7 @@ matplotlib.use("Agg")  # só grava arquivos, sem abrir janela
 import matplotlib.pyplot as plt
 
 RES = Path("experimentos/resultados")
+NOMES_FAMILIAS = {"indentacao": "indentação", "prefixo": "prefixo"}
 
 
 def ler():
@@ -71,7 +72,7 @@ def grafico_m(linhas):
         xs = [r["m"] for r in rows]
         ax.plot(xs, [r["naive_total"] for r in rows], "o-", label="Ingênuo")
         ax.plot(xs, [r["kmp_total"] for r in rows], "s--", label="KMP (pré + busca)")
-        ax.set_title(f"Família: {fam} (corpus completo)")
+        ax.set_title(f"Família: {NOMES_FAMILIAS.get(fam, fam)} (corpus completo)")
         ax.set_xlabel("m (comprimento do padrão)")
         ax.set_ylabel("comparações")
         ax.grid(alpha=0.3)

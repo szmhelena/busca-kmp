@@ -8,7 +8,7 @@ from busca.corpus import (
     iterar_arquivos,
     raiz_do_repo,
 )
-from busca.loc import conteudo_da_linha, inicios_de_linhas, linha_coluna
+from busca.localizacao import conteudo_da_linha, inicios_de_linhas, linha_coluna
 
 ALGORITMOS = ("kmp", "naive")
 

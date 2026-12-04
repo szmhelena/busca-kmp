@@ -1,5 +1,14 @@
+"""Algoritmos de busca de padrões: busca ingênua e KMP.
+
+Só lógica: nada de arquivos, Git ou impressão. Cada busca devolve
+(posicoes, comparacoes), com posições em base 0 (em caracteres) e o número
+de comparações entre caracteres. Testes de índices não contam como comparação.
+"""
+
+
 def naive(texto, padrao):
     """Busca ingênua. Retorna (posicoes, comparacoes).
+
     posicoes: índices (base 0) onde o padrão começa, inclusive sobrepostos.
     comparacoes: número de comparações entre caracteres.
     """
@@ -22,8 +31,13 @@ def naive(texto, padrao):
 
     return posicoes, comparacoes
 
+
 def construir_tabela(padrao):
-    """Pré-processamento do KMP. Retorna (lps, comparacoes)."""
+    """Pré-processamento do KMP. Retorna (lps, comparacoes).
+
+    lps[i] é o tamanho do maior prefixo de padrao[0..i] que também é sufixo
+    dele (sem ser o trecho inteiro). Faz no máximo 2(m - 1) comparações.
+    """
     if padrao == "":
         raise ValueError("O padrão não pode ser vazio.")
 
@@ -52,10 +66,13 @@ def kmp(texto, padrao, lps):
     """Busca KMP usando a tabela já pronta. Retorna (posicoes, comparacoes).
 
     As comparações aqui são só as da busca; as do pré-processamento
-    vêm de construir_tabela.
+    vêm de construir_tabela. A tabela deve ter sido construída para o mesmo
+    padrão e pode ser reutilizada em quantos textos forem necessários.
     """
     if padrao == "":
         raise ValueError("O padrão não pode ser vazio.")
+    if len(lps) != len(padrao):
+        raise ValueError("A tabela de prefixos não corresponde ao padrão.")
 
     n, m = len(texto), len(padrao)
     posicoes = []

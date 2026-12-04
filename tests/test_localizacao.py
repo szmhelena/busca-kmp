@@ -1,5 +1,5 @@
 from busca.algoritmos import construir_tabela, kmp
-from busca.loc import inicios_de_linhas, linha_coluna, conteudo_da_linha
+from busca.localizacao import inicios_de_linhas, linha_coluna, conteudo_da_linha
 
 
 def test_inicios_de_linhas():

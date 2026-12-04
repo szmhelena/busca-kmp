@@ -4,13 +4,18 @@ import re
 import shutil
 import stat
 import subprocess
-from pathlib import Path
+import sys
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 DIR_DADOS = Path("data")
 
 _PADRAO_URL = re.compile(
     r"^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$"
 )
+
+# Modos do Git para entradas que não são arquivos regulares.
+_MODO_LINK = "120000"       # link simbólico
+_MODO_SUBMODULO = "160000"  # submódulo (gitlink)
 
 
 class ErroCorpus(Exception):
@@ -41,7 +46,10 @@ def _remover(pasta):
     def tornar_gravavel(func, caminho, _info):
         os.chmod(caminho, stat.S_IWRITE)
         func(caminho)
-    shutil.rmtree(pasta, onerror=tornar_gravavel)
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(pasta, onexc=tornar_gravavel)
+    else:
+        shutil.rmtree(pasta, onerror=tornar_gravavel)
 
 
 # ---------- Cadastro ----------
@@ -57,15 +65,36 @@ def interpretar_url(url):
     return f"{dono}/{nome}", f"https://github.com/{dono}/{nome}"
 
 
+def _validar_cadastro(cadastro, arq):
+    """Garante que o cadastro tem a estrutura esperada, antes de qualquer uso."""
+    if not isinstance(cadastro, dict):
+        raise ErroCorpus(f"Cadastro inválido ({arq}): esperava um objeto JSON.")
+    for repo_id, info in cadastro.items():
+        campos_ok = isinstance(info, dict) and all(
+            isinstance(info.get(c), str) for c in ("url", "commit", "caminho")
+        )
+        if not campos_ok:
+            raise ErroCorpus(f"Cadastro inválido ({arq}): entrada {repo_id!r} incompleta.")
+        caminho = info["caminho"]
+        fora_da_pasta = any(
+            tipo(caminho).is_absolute() or ".." in tipo(caminho).parts
+            for tipo in (PurePosixPath, PureWindowsPath)
+        )
+        if caminho == "" or fora_da_pasta:
+            raise ErroCorpus(f"Cadastro inválido ({arq}): caminho inseguro em {repo_id!r}.")
+
+
 def carregar_cadastro(dados=DIR_DADOS):
     arq = Path(dados) / "cadastro.json"
     if not arq.exists():
         return {}
     try:
-        return json.loads(arq.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as e:
+        cadastro = json.loads(arq.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:  # ValueError cobre JSON inválido e UTF-8 inválido
         # Não sobrescreve: melhor avisar do que perder o cadastro.
         raise ErroCorpus(f"Não consegui ler o cadastro ({arq}): {e}")
+    _validar_cadastro(cadastro, arq)
+    return cadastro
 
 
 def _salvar_cadastro(cadastro, dados):
@@ -102,7 +131,10 @@ def adicionar_repositorio(url, dados=DIR_DADOS):
     temporario.parent.mkdir(parents=True, exist_ok=True)
 
     try:
-        _git("clone", "--depth", "1", "--", url_limpa, str(temporario))
+        # core.autocrlf=false: a cópia local tem exatamente o conteúdo versionado,
+        # sem conversão de fim de linha, em qualquer sistema operacional.
+        _git("clone", "--depth", "1", "--config", "core.autocrlf=false",
+             "--", url_limpa, str(temporario))
         commit = _git("rev-parse", "HEAD", cwd=temporario).decode().strip()
         temporario.rename(destino)
     except ErroCorpus:
@@ -119,16 +151,41 @@ def adicionar_repositorio(url, dados=DIR_DADOS):
         "commit": commit,
         "caminho": destino.relative_to(dados).as_posix(),
     }
-    _salvar_cadastro(cadastro, dados)
+    try:
+        _salvar_cadastro(cadastro, dados)
+    except OSError as e:
+        _remover(destino)  # não deixa uma cópia órfã, fora do cadastro
+        raise ErroCorpus(f"Não consegui gravar o cadastro: {e}") from e
     return repo_id, commit
 
 
 # ---------- Leitura dos arquivos ----------
 
+def listar_entradas(raiz_repo):
+    """Itens versionados como [(modo, caminho_relativo)], via git ls-files -s.
+
+    O modo vem do índice do Git (120000 = link simbólico, 160000 = submódulo,
+    100644/100755 = arquivo regular), e não do sistema de arquivos: assim os
+    links simbólicos são reconhecidos também onde o sistema não os cria (por
+    exemplo, no Windows sem privilégios), em que viram arquivos de texto comuns.
+    """
+    saida = _git("ls-files", "-s", "-z", cwd=raiz_repo)
+    entradas, vistos = [], set()
+    for item in saida.split(b"\0"):
+        if not item:
+            continue
+        meta, _, caminho = item.partition(b"\t")
+        rel = os.fsdecode(caminho)
+        if rel in vistos:  # só acontece com conflitos de merge (vários estágios)
+            continue
+        vistos.add(rel)
+        entradas.append((meta.split(b" ")[0].decode("ascii"), rel))
+    return entradas
+
+
 def listar_versionados(raiz_repo):
     """Caminhos relativos (com /) dos arquivos versionados, via git ls-files."""
-    saida = _git("ls-files", "-z", cwd=raiz_repo)
-    return [os.fsdecode(p) for p in saida.split(b"\0") if p]
+    return [rel for _modo, rel in listar_entradas(raiz_repo)]
 
 
 def ler_texto(caminho):
@@ -150,16 +207,26 @@ def ler_texto(caminho):
         return None, "não UTF-8"
 
 
+def _contar(ignorados, motivo):
+    ignorados[motivo] = ignorados.get(motivo, 0) + 1
+
+
 def iterar_arquivos(raiz_repo, ignorados):
     """Gera (caminho_relativo, texto) dos arquivos pesquisáveis.
 
     `ignorados` é um dict {motivo: quantidade} atualizado ao longo da iteração.
     """
-    for rel in listar_versionados(raiz_repo):
+    for modo, rel in listar_entradas(raiz_repo):
         if ".git" in rel.split("/"):
             continue  # nunca entrar na pasta .git
+        if modo == _MODO_LINK:
+            _contar(ignorados, "link simbólico")
+            continue
+        if modo == _MODO_SUBMODULO:
+            _contar(ignorados, "não é arquivo regular")
+            continue
         texto, motivo = ler_texto(os.path.join(raiz_repo, rel))
         if motivo is None:
             yield rel, texto
         else:
-            ignorados[motivo] = ignorados.get(motivo, 0) + 1
+            _contar(ignorados, motivo)

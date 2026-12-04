@@ -33,6 +33,8 @@ def reconstruir_repo(repo, destino):
     tmp.mkdir(parents=True)
     try:
         _git("init", "-q", cwd=tmp)
+        # Sem conversão de fim de linha: o corpus é idêntico em qualquer sistema.
+        _git("config", "core.autocrlf", "false", cwd=tmp)
         _git("remote", "add", "origin", url, cwd=tmp)
         _git("fetch", "-q", "--depth", "1", "origin", commit, cwd=tmp)
         _git("checkout", "-q", "--detach", "FETCH_HEAD", cwd=tmp)

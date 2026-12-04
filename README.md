@@ -8,7 +8,7 @@ O programa cadastra repositórios públicos do GitHub, mantém cópias locais e 
 ## Requisitos
 
 - **Python 3.11** (versão em que o projeto foi desenvolvido e testado)
-- **Git** instalado e disponível no PATH (confira com `git --version`)
+- **Git** 2.26 ou mais novo, instalado e disponível no PATH (confira com `git --version`)
 - Acesso à Internet **somente** para o comando `add` (clonagem). A busca usa apenas as cópias locais.
 
 ## Instalação
@@ -73,7 +73,7 @@ Observações sobre o padrão:
 
 - É interpretado **literalmente**, com distinção entre maiúsculas e minúsculas; espaços e pontuação fazem parte dele. Não há expressões regulares nem curingas.
 - Não pode ser vazio nem conter quebras de linha (a consulta é rejeitada com mensagem de erro).
-- Se começar com `-`, separe com `--`: `python -m busca search -- "-x"`.
+- Se começar com `-`, coloque `--` antes do padrão, e as demais opções antes do `--`: `python -m busca search --resumo -- "-x"`.
 - Use aspas ao redor de padrões com espaços.
 
 ### Formato da saída
@@ -97,7 +97,12 @@ O código de saída é 0 em caso de sucesso e 1 quando há erro (URL inválida, 
 
 ### Quais arquivos são pesquisados
 
-São pesquisados os arquivos versionados (`git ls-files`) que sejam regulares e textuais em UTF-8. São **ignorados e contabilizados**, por motivo: links simbólicos, arquivos binários (que contêm byte nulo) e arquivos que não decodificam em UTF-8. A pasta `.git` nunca é percorrida, e nenhum código dos repositórios é executado.
+São pesquisados os arquivos versionados (`git ls-files`) que sejam regulares e textuais em UTF-8. São **ignorados e contabilizados**, por motivo: links simbólicos, submódulos, arquivos binários (que contêm byte nulo) e arquivos que não decodificam em UTF-8. Os links simbólicos são reconhecidos pelo modo registrado no Git (e não pelo sistema de arquivos), então o resultado é o mesmo no Windows, no Linux e no macOS. A pasta `.git` nunca é percorrida, e nenhum código dos repositórios é executado.
+
+Duas observações sobre o conteúdo lido:
+
+- As cópias locais são clonadas com `core.autocrlf=false`, ou seja, **sem conversão de fim de linha**: o texto pesquisado é exatamente o versionado, em qualquer sistema operacional. Isso mantém os números dos experimentos reproduzíveis.
+- Um BOM UTF-8 no início do arquivo é tratado como um caractere comum (U+FEFF), sem normalização do texto, como pede o enunciado.
 
 ## Estrutura do projeto
 
@@ -122,9 +127,9 @@ data_exp/            clones dos experimentos (não versionado)
 python -m pytest
 ```
 
-O arquivo `pytest.ini` restringe a coleta à pasta `tests/`, para que o pytest não tente importar os testes dos repositórios clonados. Os testes usam resultados esperados escritos à mão e repositórios Git locais temporários, sem acesso à Internet. Na configuração em que o projeto foi desenvolvido (Windows), a suíte tem 61 testes que passam e 1 ignorado: o teste de link simbólico, que o Windows só permite sem privilégios especiais.
+O arquivo `pytest.ini` restringe a coleta à pasta `tests/`, para que o pytest não tente importar os testes dos repositórios clonados. Os testes usam resultados esperados escritos à mão e repositórios Git locais temporários, sem acesso à Internet. A suíte tem 81 testes. Em sistemas que não permitem criar links simbólicos sem privilégios (o caso do Windows), 1 deles é ignorado automaticamente: o que cria um link de verdade no sistema de arquivos. Os testes que precisam do protocolo v2 do Git (reconstrução de um commit pelo hash num repositório local) são ignorados com Git anterior à versão 2.26.
 
-Cobertura exigida pelo enunciado: texto vazio, padrão maior que o texto, padrão vazio (rejeitado), padrão igual ao texto, padrão de um caractere, ocorrências sobrepostas, prefixos e sufixos repetidos, padrão ausente, diferença de caixa, espaços, pontuação e acentos, e arquivos e repositórios distintos. Há ainda a comparação entre os dois algoritmos em textos aleatórios.
+Cobertura exigida pelo enunciado: texto vazio, padrão maior que o texto, padrão vazio (rejeitado), padrão igual ao texto, padrão de um caractere, ocorrências sobrepostas, prefixos e sufixos repetidos, padrão ausente, diferença de caixa, espaços, pontuação e acentos, e arquivos e repositórios distintos. Há ainda a comparação entre os dois algoritmos em textos aleatórios, a verificação dos limites de comparações (pré-processamento do KMP de no máximo 2(m − 1), busca do KMP entre n e 2n, ingênuo entre n − m + 1 e (n − m + 1)·m), e o fluxo completo de `add` e de reconstrução do corpus, feitos sem Internet com repositórios locais.
 
 ## Reproduzindo os experimentos
 
