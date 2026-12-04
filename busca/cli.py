@@ -44,7 +44,7 @@ def _cmd_add(args, dados):
         try:
             repo_id, commit = adicionar_repositorio(url, dados)
             print(f"Adicionado: {repo_id} (commit {commit[:10]})")
-        except ErroCorpus as e:
+        except (ErroCorpus, OSError) as e:
             print(f"Erro ao adicionar {url}: {e}", file=sys.stderr)
             falhou = True
     return 1 if falhou else 0
@@ -58,12 +58,12 @@ def _cmd_list(args, dados):
 
 
 def _cmd_search(args, dados):
-    res = executar_busca(args.padrao, args.algorithm, dados)
+    res = executar_busca(args.padrao, args.algorithm, dados, detalhar=not args.resumo)
     if not res.por_repo:
         print("Nenhum repositório cadastrado. Use o comando 'add' primeiro.", file=sys.stderr)
         return 1
     imprimir_resultado(res, mostrar_ocorrencias=not args.resumo)
-    return 0
+    return 1 if res.falhas else 0
 
 
 def main(argv=None):
@@ -72,6 +72,6 @@ def main(argv=None):
     comandos = {"add": _cmd_add, "list": _cmd_list, "search": _cmd_search}
     try:
         return comandos[args.comando](args, dados)
-    except (ErroCorpus, ValueError) as e:
+    except (ErroCorpus, OSError, ValueError) as e:
         print(f"Erro: {e}", file=sys.stderr)
         return 1

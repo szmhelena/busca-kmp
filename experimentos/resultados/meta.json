@@ -7,5 +7,6 @@
     0.75,
     1.0
   ],
-  "python": "3.11.4"
+  "python": "3.11.4",
+  "corpus_sha256": "b17b2ea854bffcd42e8a6f9d6e70f1f932df40efd5d26c5f36f0cdedd3a04f4e"
 }

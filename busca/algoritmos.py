@@ -72,7 +72,7 @@ def kmp(texto, padrao, lps):
     if padrao == "":
         raise ValueError("O padrão não pode ser vazio.")
     if len(lps) != len(padrao):
-        raise ValueError("A tabela de prefixos não corresponde ao padrão.")
+        raise ValueError("A tabela de prefixos deve possuir o mesmo comprimento do padrão.")
 
     n, m = len(texto), len(padrao)
     posicoes = []

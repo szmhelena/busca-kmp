@@ -3,14 +3,21 @@
 Uso (na raiz do projeto, depois de reconstruir o corpus):
     python -m experimentos.verificar_hipoteses
 """
-import json
+import sys
+
+from busca.corpus import ErroCorpus
+from experimentos.reconstruir_corpus import carregar_config
 
 from experimentos.rodar import CONFIG, DADOS, MARCADOR, carregar_corpus, medir
 
 
 def main():
-    config = json.loads(CONFIG.read_text(encoding="utf-8"))
-    arquivos, _ = carregar_corpus(config, DADOS)
+    try:
+        config = carregar_config(CONFIG)
+        arquivos, _ = carregar_corpus(config, DADOS)
+    except (ErroCorpus, OSError, ValueError, RecursionError) as e:
+        print(f"Erro: {e}", file=sys.stderr)
+        return 1
     textos = [a[2] for a in arquivos]
     N = sum(len(t) for t in textos)
 
@@ -33,4 +40,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

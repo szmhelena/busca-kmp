@@ -27,8 +27,14 @@ def imprimir_resultado(res, out=None, mostrar_ocorrencias=True):
     for (repo, caminho), n in sorted(res.por_arquivo.items()):
         print(f"Total {repo}:{caminho}: {n}", file=out)
     for repo, n in sorted(res.por_repo.items()):
-        print(f"Total {repo}: {n}", file=out)
-    print(f"Total geral: {res.total}", file=out)
+        if repo in res.repos_sem_busca:
+            print(f"Total {repo}: não pesquisado", file=out)
+        elif repo in res.falhas:
+            print(f"Total {repo}: {n} (parcial)", file=out)
+        else:
+            print(f"Total {repo}: {n}", file=out)
+    sufixo = " (parcial)" if res.falhas else ""
+    print(f"Total geral: {res.total}{sufixo}", file=out)
     print(file=out)
 
     n_ign = sum(res.ignorados.values())

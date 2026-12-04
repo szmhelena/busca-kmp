@@ -6,6 +6,7 @@ Uso (na raiz do projeto, com o venv ativo):
     python -m experimentos.graficos
 """
 import csv
+import hashlib
 import json
 import platform
 import random
@@ -15,7 +16,10 @@ from itertools import accumulate
 from pathlib import Path
 
 from busca.consulta import _preparar
-from busca.corpus import ErroCorpus, _git, iterar_arquivos
+from busca.corpus import ErroCorpus, iterar_arquivos
+from experimentos.reconstruir_corpus import (
+    carregar_config, validar_config, validar_entrada, verificar_checkout,
+)
 
 CONFIG = Path("experimentos/corpus.json")
 DADOS = Path("data_exp")
@@ -51,24 +55,23 @@ COLUNAS = [
 
 
 def carregar_corpus(config, dados):
-    """Lê os arquivos pesquisáveis dos repositórios, conferindo os commits."""
+    """Lê as cópias locais após verificar a integridade do checkout."""
+    validar_config(config)
+    entradas = [(r, validar_entrada(r)) for r in config["repos"]]
     arquivos, repos = [], []
-    for r in config["repos"]:
-        dono, nome = r["id"].split("/")
-        raiz = dados / "repos" / dono / nome
+    for r, (dono, nome) in entradas:
+        raiz = Path(dados) / "repos" / dono / nome
         if not raiz.is_dir():
             raise ErroCorpus(f"{raiz} não existe. Rode: python -m experimentos.reconstruir_corpus")
-        atual = _git("rev-parse", "HEAD", cwd=raiz).decode().strip()
-        if atual != r["commit"]:
-            raise ErroCorpus(
-                f"{r['id']}: a cópia está no commit {atual}, mas a configuração pede {r['commit']}."
-            )
+        verificar_checkout(raiz, r["commit"])
         ignorados = {}
         pesquisados = caracteres = 0
         for caminho, texto in iterar_arquivos(raiz, ignorados):
             arquivos.append((r["id"], caminho, texto))
             pesquisados += 1
             caracteres += len(texto)
+        if ignorados.get("falha de leitura") or ignorados.get("caminho inválido ou reservado"):
+            raise ErroCorpus(f"{r['id']}: corpus incompleto por falha de leitura ou caminho inválido.")
         repos.append({
             "id": r["id"], "url": r["url"], "commit": r["commit"],
             "arquivos_pesquisados": pesquisados,
@@ -79,6 +82,17 @@ def carregar_corpus(config, dados):
         raise ErroCorpus("Corpus vazio.")
     arquivos.sort(key=lambda a: (a[0], a[1]))  # ordem determinística
     return arquivos, repos
+
+
+def assinatura_corpus(arquivos):
+    """SHA-256 da lista ordenada de caminhos e textos efetivamente pesquisados."""
+    h = hashlib.sha256()
+    for repo, caminho, texto in sorted(arquivos, key=lambda a: (a[0], a[1])):
+        for campo in (repo, caminho, texto):
+            dados = campo.encode("utf-8", errors="surrogatepass")
+            h.update(len(dados).to_bytes(8, "big"))
+            h.update(dados)
+    return h.hexdigest()
 
 
 def subconjuntos(arquivos, fracoes, semente=SEMENTE):
@@ -134,9 +148,9 @@ def configuracao(serie, familia, categoria, padrao, fracao, textos):
 
 def main():
     try:
-        config = json.loads(CONFIG.read_text(encoding="utf-8"))
+        config = carregar_config(CONFIG)
         arquivos, repos = carregar_corpus(config, DADOS)
-    except (OSError, ErroCorpus, json.JSONDecodeError, KeyError) as e:
+    except (OSError, ErroCorpus, ValueError, RecursionError) as e:
         print(f"Erro: {e}", file=sys.stderr)
         return 1
 
@@ -174,6 +188,7 @@ def main():
         w.writerows(repos)
     (SAIDA / "meta.json").write_text(json.dumps({
         "semente": SEMENTE, "fracoes": FRACOES, "python": platform.python_version(),
+        "corpus_sha256": assinatura_corpus(arquivos),
     }, indent=2), encoding="utf-8")
 
     for l in linhas:

@@ -183,3 +183,113 @@ def test_cli_list_vazio(tmp_path, capsys):
 
 def test_cli_search_sem_repositorios(tmp_path, capsys):
     assert main(["search", "A", "--dados", str(tmp_path)]) == 1
+
+def test_cli_add_continua_apos_oserror(tmp_path, monkeypatch, capsys):
+    from busca import cli
+    chamadas = []
+
+    def adicionar(url, dados):
+        chamadas.append(url)
+        if url.endswith("/a"):
+            raise PermissionError("permissão negada")
+        return "org/b", "0" * 40
+
+    monkeypatch.setattr(cli, "adicionar_repositorio", adicionar)
+    urls = ["https://github.com/org/a", "https://github.com/org/b"]
+    assert main(["add", *urls, "--dados", str(tmp_path)]) == 1
+    saida = capsys.readouterr()
+    assert chamadas == urls
+    assert "permissão negada" in saida.err
+    assert "Adicionado: org/b" in saida.out
+
+
+def test_falha_de_acesso_a_um_repo_nao_interrompe_os_demais(tmp_path, monkeypatch):
+    from pathlib import Path
+    dados = _montar(tmp_path, {"org/a": {"a.txt": b"ABA"}, "org/b": {"b.txt": b"ABA"}})
+    anterior = (dados / "cadastro.json").read_bytes()
+    original = Path.is_dir
+
+    def is_dir(pasta):
+        if pasta == dados / "repos/org/a":
+            raise PermissionError("acesso negado")
+        return original(pasta)
+
+    monkeypatch.setattr(Path, "is_dir", is_dir)
+    res = executar_busca("ABA", "kmp", dados)
+    assert res.total == 1
+    assert res.por_repo["org/b"] == 1
+    assert "acesso negado" in res.falhas["org/a"]
+    assert (dados / "cadastro.json").read_bytes() == anterior
+
+
+@pytest.mark.parametrize("algoritmo", ["kmp", "naive"])
+def test_consulta_literal_com_linhas_mistas(tmp_path, algoritmo):
+    dados = _montar(tmp_path, {"org/a": {"a.txt": "é! x\ré! x\r\né! x\né! x".encode()}})
+    res = executar_busca("é! ", algoritmo, dados)
+    assert [(o.posicao, o.linha, o.coluna, o.conteudo) for o in res.ocorrencias] == [
+        (0, 1, 1, "é! x"), (5, 2, 1, "é! x"), (11, 3, 1, "é! x"), (16, 4, 1, "é! x")]
+
+
+def test_tabela_kmp_chamada_uma_vez_de_fato(tmp_path, monkeypatch):
+    from busca import consulta
+    dados = _montar(tmp_path, REPOS)
+    original = consulta.construir_tabela
+    chamadas = []
+
+    def construir(padrao):
+        chamadas.append(padrao)
+        return original(padrao)
+
+    monkeypatch.setattr(consulta, "construir_tabela", construir)
+    assert executar_busca("ABA", "kmp", dados).total == 6
+    assert chamadas == ["ABA"]
+    executar_busca("ABA", "naive", dados)
+    assert chamadas == ["ABA"]
+
+
+@pytest.mark.parametrize("algoritmo", ["kmp", "naive"])
+def test_resumo_preserva_totais_sem_localizar(tmp_path, monkeypatch, algoritmo):
+    from busca import consulta
+    dados = _montar(tmp_path, REPOS, ausentes=("org/ausente",))
+    completo = executar_busca("ABA", algoritmo, dados)
+
+    def proibido(*args):
+        pytest.fail("resumo não deve calcular linhas ou criar ocorrências")
+
+    for nome in ("inicios_de_linhas", "linha_coluna", "conteudo_da_linha", "Ocorrencia"):
+        monkeypatch.setattr(consulta, nome, proibido)
+    resumo = executar_busca("ABA", algoritmo, dados, detalhar=False)
+    assert resumo.ocorrencias == []
+    for campo in ("total", "por_arquivo", "por_repo", "arquivos_pesquisados", "ignorados",
+                  "falhas", "repos_sem_busca", "comparacoes_pre", "comparacoes_busca"):
+        assert getattr(resumo, campo) == getattr(completo, campo)
+
+
+def test_cli_distingue_zero_de_repo_ausente(tmp_path, capsys):
+    dados = _montar(tmp_path, {"org/a": {"a.txt": b"B"}}, ausentes=("org/ausente",))
+    assert main(["search", "A", "--resumo", "--dados", str(dados)]) == 1
+    saida = capsys.readouterr().out
+    assert "Total org/a: 0" in saida
+    assert "Total org/ausente: não pesquisado" in saida
+    assert "Total geral: 0 (parcial)" in saida
+
+
+def test_cli_todos_repos_indisponiveis(tmp_path, capsys):
+    dados = _montar(tmp_path, {}, ausentes=("org/ausente",))
+    assert main(["search", "A", "--dados", str(dados)]) == 1
+    assert "Total org/ausente: não pesquisado" in capsys.readouterr().out
+
+
+def test_cli_falha_de_leitura_retorna_parcial(tmp_path, capsys):
+    dados = _montar(tmp_path, {"org/a": {"a.txt": b"A", "b.txt": b"A"}})
+    (dados / "repos/org/a/b.txt").unlink()
+    assert main(["search", "A", "--dados", str(dados)]) == 1
+    saida = capsys.readouterr().out
+    assert "Total org/a: 1 (parcial)" in saida
+    assert "falha de leitura" in saida
+
+
+def test_cli_binario_ignorado_nao_e_falha(tmp_path, capsys):
+    dados = _montar(tmp_path, {"org/a": {"a.txt": b"\x00A"}})
+    assert main(["search", "A", "--dados", str(dados)]) == 0
+    assert "Total org/a: 0" in capsys.readouterr().out

@@ -92,7 +92,7 @@ def test_kmp_igual_ao_naive_em_textos_aleatorios():
         lps, _ = construir_tabela(padrao)
         assert kmp(texto, padrao, lps)[0] == naive(texto, padrao)[0]
 
-def test_kmp_rejeita_tabela_de_outro_padrao():
+def test_kmp_rejeita_tabela_de_tamanho_incorreto():
     lps, _ = construir_tabela("ABC")
     with pytest.raises(ValueError):
         kmp("ABCABC", "ABCD", lps)
@@ -146,3 +146,19 @@ def test_tabela_confere_com_definicao_de_prefixo_e_sufixo():
             trecho = padrao[:i + 1]
             esperado = max(k for k in range(len(trecho)) if trecho[:k] == trecho[len(trecho) - k:])
             assert lps[i] == esperado
+
+
+@pytest.mark.parametrize("texto,padrao,esperado", [
+    ("a+b a.b a+b", "a+b", [0, 8]),
+    ("a+b a.b a+b", "a.b", [4]),
+    ("a+b a.b a+b", "+", [1, 9]),
+    ("import os import os", "import os", [0, 10]),
+    ("import os import os", " ", [6, 9, 16]),
+    ("import os import os", " os", [6, 16]),
+    ("café! café!", "é!", [3, 9]),
+    ("é e\u0301", "é", [0]),
+])
+def test_padroes_literais_com_espacos_pontuacao_e_unicode(texto, padrao, esperado):
+    lps, _ = construir_tabela(padrao)
+    assert naive(texto, padrao)[0] == esperado
+    assert kmp(texto, padrao, lps)[0] == esperado

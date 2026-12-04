@@ -50,3 +50,12 @@ def test_kmp_mais_localizacao_nao_cruza_linhas():
     inicios = inicios_de_linhas(texto)
     assert [linha_coluna(p, inicios) for p in posicoes] == [(1, 1), (1, 3), (2, 1)]
     assert conteudo_da_linha(texto, inicios, 2) == "ABA"
+
+def test_localizacao_com_terminadores_mistos():
+    texto = "á\rb\r\n\nç\r\r"
+    inicios = inicios_de_linhas(texto)
+    assert inicios == [0, 2, 5, 6, 8, 9]
+    assert linha_coluna(0, inicios) == (1, 1)
+    assert linha_coluna(2, inicios) == (2, 1)
+    assert linha_coluna(6, inicios) == (4, 1)
+    assert [conteudo_da_linha(texto, inicios, l) for l in range(1, 7)] == ["á", "b", "", "ç", "", ""]

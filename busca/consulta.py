@@ -35,10 +35,11 @@ class ResultadoBusca:
     falhas: dict = field(default_factory=dict)       # repo -> mensagem
     comparacoes_pre: int = 0
     comparacoes_busca: int = 0
+    repos_sem_busca: set = field(default_factory=set)
 
     @property
     def total(self):
-        return len(self.ocorrencias)
+        return sum(self.por_repo.values())
 
 
 def validar_padrao(padrao):
@@ -59,7 +60,8 @@ def _preparar(algoritmo, padrao):
     raise ValueError(f"Algoritmo desconhecido: {algoritmo!r}. Use um de {ALGORITMOS}.")
 
 
-def executar_busca(padrao, algoritmo, dados=DIR_DADOS):
+def executar_busca(padrao, algoritmo, dados=DIR_DADOS, *, detalhar=True):
+    """Busca sobre o corpus; detalhar=False guarda apenas totais e estatísticas."""
     validar_padrao(padrao)
     buscar, pre = _preparar(algoritmo, padrao)
     cadastro = carregar_cadastro(dados)
@@ -68,26 +70,36 @@ def executar_busca(padrao, algoritmo, dados=DIR_DADOS):
     for repo_id in sorted(cadastro):
         res.por_repo[repo_id] = 0
         raiz = raiz_do_repo(cadastro[repo_id], dados)
-        if not raiz.is_dir():
-            res.falhas[repo_id] = "cópia local não encontrada"
-            continue
+        pesquisados_antes = res.arquivos_pesquisados
+        falhas_antes = res.ignorados.get("falha de leitura", 0)
         try:
+            if not raiz.is_dir():
+                res.falhas[repo_id] = "cópia local não encontrada"
+                res.repos_sem_busca.add(repo_id)
+                continue
             for caminho, texto in iterar_arquivos(raiz, res.ignorados):
                 res.arquivos_pesquisados += 1
                 posicoes, comps = buscar(texto)
                 res.comparacoes_busca += comps
                 if not posicoes:
                     continue
-                inicios = inicios_de_linhas(texto)
-                for p in posicoes:
-                    linha, coluna = linha_coluna(p, inicios)
-                    res.ocorrencias.append(Ocorrencia(
-                        repo_id, caminho, p, linha, coluna,
-                        conteudo_da_linha(texto, inicios, linha),
-                    ))
+                if detalhar:
+                    inicios = inicios_de_linhas(texto)
+                    for p in posicoes:
+                        linha, coluna = linha_coluna(p, inicios)
+                        res.ocorrencias.append(Ocorrencia(
+                            repo_id, caminho, p, linha, coluna,
+                            conteudo_da_linha(texto, inicios, linha),
+                        ))
                 res.por_arquivo[(repo_id, caminho)] = len(posicoes)
                 res.por_repo[repo_id] += len(posicoes)
-        except ErroCorpus as e:
+        except (ErroCorpus, OSError) as e:
             res.falhas[repo_id] = str(e)
+        falhas_leitura = res.ignorados.get("falha de leitura", 0) - falhas_antes
+        if falhas_leitura:
+            aviso = f"{falhas_leitura} arquivo(s) com falha de leitura"
+            res.falhas[repo_id] = "; ".join(filter(None, (res.falhas.get(repo_id), aviso)))
+        if repo_id in res.falhas and res.arquivos_pesquisados == pesquisados_antes:
+            res.repos_sem_busca.add(repo_id)
 
     return res

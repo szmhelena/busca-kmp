@@ -2,10 +2,10 @@ from bisect import bisect_right
 
 
 def inicios_de_linhas(texto):
-    """Posições (base 0) onde cada linha começa. Sempre tem ao menos [0]."""
+    """Posições (base 0) de início de linha; CR, LF e CRLF, sem normalizar."""
     inicios = [0]
     for i, c in enumerate(texto):
-        if c == "\n":
+        if c == "\n" or (c == "\r" and (i + 1 == len(texto) or texto[i + 1] != "\n")):
             inicios.append(i + 1)
     return inicios
 
@@ -17,7 +17,14 @@ def linha_coluna(posicao, inicios):
 
 
 def conteudo_da_linha(texto, inicios, linha):
-    """Texto da linha (base 1), sem o \\n nem um \\r final."""
+    """Texto da linha (base 1), sem seu terminador CR, LF ou CRLF."""
     ini = inicios[linha - 1]
-    fim = inicios[linha] - 1 if linha < len(inicios) else len(texto)
-    return texto[ini:fim].rstrip("\r")
+    fim = inicios[linha] if linha < len(inicios) else len(texto)
+    if linha < len(inicios):
+        if texto[fim - 1] == "\n":
+            fim -= 1
+            if fim > ini and texto[fim - 1] == "\r":
+                fim -= 1
+        elif texto[fim - 1] == "\r":
+            fim -= 1
+    return texto[ini:fim]
