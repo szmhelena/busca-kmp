@@ -94,8 +94,6 @@ def test_reconstrucao_preserva_repo_com_sufixo_tmp(tmp_path, falhar):
     assert {p.name for p in pasta_antiga.parent.iterdir()} == esperados
 
 
-# ----- Etapa 2: falhas de E/S e configuração inválida -----
-
 @pytest.mark.parametrize("conteudo", [b"\xff\xfe", b"[]", b"{}", b'{"repos": 1}'])
 def test_main_config_invalida_sem_traceback(tmp_path, monkeypatch, capsys, conteudo):
     from experimentos import reconstruir_corpus as mod
