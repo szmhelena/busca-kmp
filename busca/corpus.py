@@ -21,13 +21,13 @@ _MODO_SUBMODULO = "160000"  # submódulo (gitlink)
 
 
 class ErroCorpus(Exception):
-    """Erro esperado (URL inválida, clone falhou, duplicado...)."""
+    pass
+   # Erro esperado (URL inválida, clone falhou, duplicado...).
 
-
-# ---------- Git ----------
+# Git
 
 def _git(*args, cwd=None, entrada=None):
-    """Roda um comando git e devolve a saída em bytes."""
+   # Roda um comando git e devolve a saída em bytes
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0")  # nunca ficar pedindo senha
     try:
         r = subprocess.run(
@@ -46,7 +46,7 @@ def _git(*args, cwd=None, entrada=None):
 
 
 def _remover(pasta):
-    """rmtree que funciona no Windows (arquivos de .git são somente leitura)."""
+    # rmtree que funciona no Windows (arquivos de .git são somente leitura).
     def tornar_gravavel(func, caminho, _info):
         os.chmod(caminho, stat.S_IWRITE)
         func(caminho)
@@ -56,10 +56,10 @@ def _remover(pasta):
         shutil.rmtree(pasta, onerror=tornar_gravavel)
 
 
-# ---------- Cadastro ----------
+# Cadastro
 
 def interpretar_url(url):
-    """Retorna ('dono/nome', url_normalizada) ou levanta ErroCorpus."""
+    #Retorna ('dono/nome', url_normalizada) ou levanta ErroCorpus.
     m = _PADRAO_URL.match(url.strip())
     if not m:
         raise ErroCorpus("URL inválida. Use o formato https://github.com/dono/nome")
@@ -70,7 +70,7 @@ def interpretar_url(url):
 
 
 def _partes_repo_id(repo_id):
-    """Valida o identificador antes de usá-lo como parte de um caminho."""
+    # Valida o identificador antes de usá-lo como parte de um caminho.
     if not isinstance(repo_id, str) or not re.fullmatch(
         r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo_id
     ):
@@ -82,7 +82,7 @@ def _partes_repo_id(repo_id):
 
 
 def _validar_cadastro(cadastro, arq):
-    """Garante a estrutura e os caminhos gerados pelo próprio programa."""
+    # Garante a estrutura e os caminhos gerados pelo próprio programa.
     if not isinstance(cadastro, dict):
         raise ErroCorpus(f"Cadastro inválido ({arq}): esperava um objeto JSON.")
     vistos = set()
@@ -138,7 +138,7 @@ def carregar_cadastro(dados=DIR_DADOS):
 
 
 def _salvar_cadastro(cadastro, dados):
-    """Grava em arquivo temporário exclusivo e só então substitui o JSON."""
+    # Grava em arquivo temporário exclusivo e só então substitui o JSON.
     arq = Path(dados) / "cadastro.json"
     _validar_cadastro(cadastro, arq)
     _verificar_raiz(arq.parent)
@@ -170,7 +170,7 @@ def raiz_do_repo(info, dados=DIR_DADOS):
 
 @contextmanager
 def _area_temporaria(pai, prefixo):
-    """Remove só a área criada pela operação, preservando o erro original."""
+    # Remove só a área criada pela operação, preservando o erro original.
     area = Path(tempfile.mkdtemp(prefix=prefixo, dir=pai))
     try:
         yield area
@@ -188,7 +188,7 @@ def _area_temporaria(pai, prefixo):
 
 
 def _desfazer_publicacao(destino, erro):
-    """Remove exclusivamente a cópia publicada pela operação que falhou."""
+    # Remove exclusivamente a cópia publicada pela operação que falhou.
     try:
         _remover(destino)
     except OSError as limpeza:
@@ -199,7 +199,7 @@ def _desfazer_publicacao(destino, erro):
 
 
 def adicionar_repositorio(url, dados=DIR_DADOS):
-    """Clona e cadastra. Retorna (repo_id, commit)."""
+    # Clona e cadastra. Retorna (repo_id, commit).
     dados = Path(dados)
     repo_id, url_limpa = interpretar_url(url)
     cadastro = carregar_cadastro(dados)
@@ -246,10 +246,10 @@ def adicionar_repositorio(url, dados=DIR_DADOS):
     return repo_id, commit
 
 
-# ---------- Leitura dos arquivos ----------
+# Leitura dos arquivos
 
 def _link_ou_reparse(info):
-    """Detecta links e pontos de reanálise do Windows de forma conservadora."""
+    # Detecta links e pontos de reanálise do Windows de forma conservadora.
     return stat.S_ISLNK(info.st_mode) or bool(
         getattr(info, "st_file_attributes", 0)
         & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
@@ -257,7 +257,7 @@ def _link_ou_reparse(info):
 
 
 def _verificar_raiz(raiz_repo, permitir_ausente=False):
-    """Rejeita uma raiz que não seja diretório regular ou passe por links."""
+    # Rejeita uma raiz que não seja diretório regular ou passe por links.
     raiz = Path(os.path.abspath(raiz_repo))
     for caminho in (*reversed(raiz.parents), raiz):
         try:
@@ -273,7 +273,7 @@ def _verificar_raiz(raiz_repo, permitir_ausente=False):
 
 
 def _verificar_repositorio(raiz_repo):
-    """Confirma que Git usa a raiz esperada, e não um repositório ancestral."""
+    # Confirma que Git usa a raiz esperada, e não um repositório ancestral.
     _verificar_raiz(raiz_repo)
     topo = os.fsdecode(_git("rev-parse", "--show-toplevel", cwd=raiz_repo)).removesuffix("\n")
     try:
@@ -285,13 +285,12 @@ def _verificar_repositorio(raiz_repo):
 
 
 def listar_entradas(raiz_repo):
-    """Itens versionados como [(modo, caminho_relativo)], via git ls-files -s.
+    # Itens versionados como [(modo, caminho_relativo)], via git ls-files -s.
 
-    O modo vem do índice do Git (120000 = link simbólico, 160000 = submódulo,
-    100644/100755 = arquivo regular), e não do sistema de arquivos: assim os
-    links simbólicos são reconhecidos também onde o sistema não os cria (por
-    exemplo, no Windows sem privilégios), em que viram arquivos de texto comuns.
-    """
+    # O modo vem do índice do Git (120000 = link simbólico, 160000 = submódulo,
+    # 100644/100755 = arquivo regular), e não do sistema de arquivos: assim os
+    # links simbólicos são reconhecidos também onde o sistema não os cria, em que viram arquivos de texto comuns.
+    
     _verificar_repositorio(raiz_repo)
     saida = _git("ls-files", "-s", "-z", cwd=raiz_repo)
     entradas, vistos = [], set()
@@ -308,12 +307,12 @@ def listar_entradas(raiz_repo):
 
 
 def listar_versionados(raiz_repo):
-    """Caminhos relativos (com /) dos arquivos versionados, via git ls-files."""
+    # Caminhos relativos (com /) dos arquivos versionados, via git ls-files.
     return [rel for _modo, rel in listar_entradas(raiz_repo)]
 
 
 def _verificar_caminho(raiz_repo, rel):
-    """Verifica os componentes internos antes de abrir um arquivo."""
+    # Verifica os componentes internos antes de abrir um arquivo.
     partes = rel.split("/")
     if any(p in ("", ".", "..") or p.lower() == ".git"
            or Path(p).name != p for p in partes):
@@ -336,7 +335,7 @@ def _verificar_caminho(raiz_repo, rel):
 
 
 def _binarios_declarados(raiz_repo, caminhos):
-    """Consulta o atributo binary para todos os caminhos de uma vez."""
+    # Consulta o atributo binary para todos os caminhos de uma vez.
     if not caminhos:
         return set()
     entrada = b"\0".join(os.fsencode(rel) for rel in caminhos) + b"\0"
@@ -348,7 +347,7 @@ def _binarios_declarados(raiz_repo, caminhos):
 
 
 def ler_texto(caminho):
-    """Retorna (texto, None) se pesquisável, ou (None, motivo) se ignorado."""
+    # Retorna (texto, None) se pesquisável, ou (None, motivo) se ignorado.
     if os.path.islink(caminho):
         return None, "link simbólico"
     if not os.path.isfile(caminho):
@@ -371,10 +370,9 @@ def _contar(ignorados, motivo):
 
 
 def iterar_arquivos(raiz_repo, ignorados):
-    """Gera (caminho_relativo, texto) dos arquivos pesquisáveis.
-
-    `ignorados` é um dict {motivo: quantidade} atualizado ao longo da iteração.
-    """
+    # Gera (caminho_relativo, texto) dos arquivos pesquisáveis.
+    # `ignorados` é um dict {motivo: quantidade} atualizado ao longo da iteração.
+    
     entradas = listar_entradas(raiz_repo)
     binarios = _binarios_declarados(
         raiz_repo, [rel for modo, rel in entradas if modo in ("100644", "100755")]

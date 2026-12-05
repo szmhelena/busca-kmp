@@ -1,4 +1,4 @@
-"""Gera os gráficos a partir de experimentos/resultados/resultados.csv."""
+# Gera os gráficos a partir de experimentos/resultados/resultados.csv.
 import csv
 import json
 from collections import defaultdict

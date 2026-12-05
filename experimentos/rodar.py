@@ -1,10 +1,10 @@
-"""Experimentos: ingênuo x KMP, comparados só por contagem de comparações.
+# Experimentos: ingênuo x KMP, comparados só por contagem de comparações.
 
-Uso (na raiz do projeto, com o venv ativo):
-    python -m experimentos.reconstruir_corpus
-    python -m experimentos.rodar
-    python -m experimentos.graficos
-"""
+# Uso (na raiz do projeto, com o venv ativo):
+#    python -m experimentos.reconstruir_corpus
+#    python -m experimentos.rodar
+#    python -m experimentos.graficos
+
 import csv
 import hashlib
 import json
@@ -55,7 +55,7 @@ COLUNAS = [
 
 
 def carregar_corpus(config, dados):
-    """Lê as cópias locais após verificar a integridade do checkout."""
+    # Lê as cópias locais depois de verificar a integridade do checkout.
     validar_config(config)
     entradas = [(r, validar_entrada(r)) for r in config["repos"]]
     arquivos, repos = [], []
@@ -85,7 +85,7 @@ def carregar_corpus(config, dados):
 
 
 def assinatura_corpus(arquivos):
-    """SHA-256 da lista ordenada de caminhos e textos efetivamente pesquisados."""
+    # SHA-256 da lista ordenada de caminhos e textos pesquisados.
     h = hashlib.sha256()
     for repo, caminho, texto in sorted(arquivos, key=lambda a: (a[0], a[1])):
         for campo in (repo, caminho, texto):
@@ -96,10 +96,10 @@ def assinatura_corpus(arquivos):
 
 
 def subconjuntos(arquivos, fracoes, semente=SEMENTE):
-    """Subconjuntos aninhados (cada um contém o anterior), por fração dos caracteres.
+    # Subconjuntos aninhados (cada um contém o anterior), por fração dos caracteres.
 
-    Retorna {fracao: [textos]}. A fração 1.0 contém todos os arquivos.
-    """
+    # Retorna {fracao: [textos]}. A fração 1.0 contém todos os arquivos.
+    
     ordem = list(range(len(arquivos)))
     random.Random(semente).shuffle(ordem)
     acumulado = list(accumulate(len(arquivos[i][2]) for i in ordem))
@@ -115,11 +115,11 @@ def subconjuntos(arquivos, fracoes, semente=SEMENTE):
 
 
 def medir(textos, padrao, algoritmo):
-    """Roda um algoritmo sobre todos os textos. Retorna (ocorrencias, pre, busca).
+    # Roda um algoritmo sobre todos os textos. Retorna (ocorrencias, pre, busca).
 
-    ocorrencias é a lista de (índice do arquivo, posição): permite comparar
-    os conjuntos exatos de ocorrências, e não só as contagens.
-    """
+    # ocorrencias é a lista de (índice do arquivo, posição): permite comparar
+    # os conjuntos exatos de ocorrências, e não só as contagens.
+
     buscar, pre = _preparar(algoritmo, padrao)  # tabela do KMP: uma vez por consulta
     ocorrencias, busca = [], 0
     for i, texto in enumerate(textos):

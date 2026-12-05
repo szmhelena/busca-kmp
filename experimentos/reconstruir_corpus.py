@@ -1,4 +1,4 @@
-"""Reconstrói o corpus dos experimentos nos commits exatos de corpus.json."""
+# Reconstrói o corpus dos experimentos nos commits exatos de corpus.json.
 import hashlib
 import json
 import os
@@ -22,7 +22,7 @@ def _commit_atual(pasta):
 
 
 def validar_entrada(repo):
-    """Validação comum à reconstrução e à execução experimental."""
+    # Validação comum à reconstrução e à execução experimental.
     if not isinstance(repo, dict) or not all(
         isinstance(repo.get(c), str) and repo[c].strip() and "\0" not in repo[c]
         for c in ("id", "url", "commit")
@@ -35,7 +35,7 @@ def validar_entrada(repo):
 
 
 def validar_config(config):
-    """Valida a estrutura global e impede repos duplicados (inclusive por caixa)."""
+    # Valida a estrutura global e impede repos duplicados (inclusive por caixa).
     if not isinstance(config, dict) or not isinstance(config.get("repos"), list):
         raise ErroCorpus("esperava um objeto com a lista 'repos'.")
     if not config["repos"]:
@@ -58,12 +58,12 @@ def carregar_config(caminho):
 
 
 def verificar_checkout(pasta, commit):
-    """Confere raiz, commit, estado versionado e bytes dos arquivos regulares.
+    # Confere raiz, commit, estado versionado e bytes dos arquivos.
 
-    O hash do blob inclui o cabeçalho Git. A verificação adicional detecta
-    conversões de checkout que podem passar despercebidas no git status.
-    Não segue links e não altera a cópia local.
-    """
+    # O hash do blob inclui o cabeçalho Git. A verificação adicional detecta
+    # conversões de checkout que podem passar despercebidas no git status.
+    # Não segue links e não altera a cópia local.
+  
     _verificar_repositorio(pasta)
     atual = _commit_atual(pasta)
     if atual != commit:

@@ -1,8 +1,8 @@
-"""Contagens auxiliares usadas na discussão do relatório (não fazem parte da busca).
+# Contagens auxiliares usadas na discussão do relatório (não fazem parte da busca).
 
-Uso (na raiz do projeto, depois de reconstruir o corpus):
-    python -m experimentos.verificar_hipoteses
-"""
+# Uso (na raiz do projeto, depois de reconstruir o corpus):
+#     python -m experimentos.verificar_hipoteses
+
 import sys
 
 from busca.corpus import ErroCorpus

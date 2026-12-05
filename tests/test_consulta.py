@@ -16,7 +16,7 @@ def _git_local(pasta, *args):
 
 
 def _montar(base, repos, ausentes=()):
-    """Cria dados/ com clones locais e cadastro.json. repos: {'dono/nome': {arquivo: bytes}}."""
+    # Cria dados/ com clones locais e cadastro.json. repos: {'dono/nome': {arquivo: bytes}}.
     cadastro = {}
     for repo_id, arquivos in repos.items():
         dono, nome = repo_id.split("/")
@@ -59,7 +59,7 @@ def _chaves(res):
     return [(o.repo, o.caminho, o.posicao, o.linha, o.coluna, o.conteudo) for o in res.ocorrencias]
 
 
-# ----- núcleo da consulta -----
+# Núcleo da consulta 
 
 def test_exemplo_do_enunciado(tmp_path):
     dados = _montar(tmp_path, {"org/demo": {"exemplo.txt": b"ABABABA\n"}})
@@ -142,7 +142,7 @@ def test_pasta_ausente_vira_falha_sem_derrubar_a_busca(tmp_path):
     assert res.por_repo == {"org/a": 1, "org/sumiu": 0}
 
 
-# ----- CLI -----
+# CLI
 
 def test_cli_search_imprime_ocorrencias_e_totais(tmp_path, capsys):
     dados = _montar(tmp_path, {"org/demo": {"exemplo.txt": b"ABABABA\n"}})

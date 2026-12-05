@@ -1,17 +1,16 @@
-"""Algoritmos de busca de padrões: busca ingênua e KMP.
+# Algoritmos de busca de padrões: busca ingênua e KMP.
 
-Só lógica: nada de arquivos, Git ou impressão. Cada busca devolve
-(posicoes, comparacoes), com posições em base 0 (em caracteres) e o número
-de comparações entre caracteres. Testes de índices não contam como comparação.
-"""
+# Cada busca devolve (posicoes, comparacoes), com posições em base 0 (em caracteres) e o número
+# de comparações entre caracteres. Testes de índices não contam como comparação.
+
 
 
 def naive(texto, padrao):
-    """Busca ingênua. Retorna (posicoes, comparacoes).
+    # Busca ingênua. Retorna (posicoes, comparacoes).
 
-    posicoes: índices (base 0) onde o padrão começa, inclusive sobrepostos.
-    comparacoes: número de comparações entre caracteres.
-    """
+    #posicoes: índices (base 0) onde o padrão começa, inclusive sobrepostos.
+    # comparacoes: número de comparações entre caracteres.
+    
     if padrao == "":
         raise ValueError("O padrão não pode ser vazio.")
 
@@ -33,11 +32,11 @@ def naive(texto, padrao):
 
 
 def construir_tabela(padrao):
-    """Pré-processamento do KMP. Retorna (lps, comparacoes).
+    # Pré-processamento do KMP. Retorna (lps, comparacoes).
 
-    lps[i] é o tamanho do maior prefixo de padrao[0..i] que também é sufixo
-    dele (sem ser o trecho inteiro). Faz no máximo 2(m - 1) comparações.
-    """
+    # lps[i] é o tamanho do maior prefixo de padrao[0..i] que também é sufixo
+    # dele (sem ser o trecho inteiro). Faz no máximo 2(m - 1) comparações.
+    
     if padrao == "":
         raise ValueError("O padrão não pode ser vazio.")
 
@@ -63,12 +62,12 @@ def construir_tabela(padrao):
 
 
 def kmp(texto, padrao, lps):
-    """Busca KMP usando a tabela já pronta. Retorna (posicoes, comparacoes).
+    # Busca KMP usando a tabela já pronta. Retorna (posicoes, comparacoes).
 
-    As comparações aqui são só as da busca; as do pré-processamento
-    vêm de construir_tabela. A tabela deve ter sido construída para o mesmo
-    padrão e pode ser reutilizada em quantos textos forem necessários.
-    """
+    # As comparações aqui são só as da busca; as do pré-processamento vêm de construir_tabela. 
+    # A tabela deve ter sido construída para o mesmo padrão e pode ser reutilizada 
+    # em quantos textos forem necessários.
+    
     if padrao == "":
         raise ValueError("O padrão não pode ser vazio.")
     if len(lps) != len(padrao):
